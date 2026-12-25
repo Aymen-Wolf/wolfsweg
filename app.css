@@ -117,3 +117,4 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .phr.on{outline:2px solid var(--gold)}
 .debtcard.ok{border-inline-start-color:var(--green)}.debtcard.ok .dnum{background:var(--green)}
 @media (display-mode: fullscreen){.flag{height:calc(max(env(safe-area-inset-top),30px) + 6px);border-top:max(env(safe-area-inset-top),30px) solid var(--bg)}}
+[data-theme=night] .flag i:nth-child(1){background:#4A4A4A}
