@@ -43,7 +43,7 @@ W.ICONS = {
   star: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
   starOn: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" fill="#F2B134"/></svg>',
   repeat: '<svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  wolf: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1B2A41"/><path d="M14 18 L22 30 L18 44 L32 52 L46 44 L42 30 L50 18 L40 26 L32 22 L24 26 Z" fill="none" stroke="#F2B134" stroke-width="2.6" stroke-linejoin="round"/><circle cx="26" cy="36" r="2" fill="#F2B134"/><circle cx="38" cy="36" r="2" fill="#F2B134"/><path d="M29 44 L32 47 L35 44" fill="none" stroke="#F2B134" stroke-width="2.2" stroke-linecap="round"/></svg>',
+  wolf: '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#1B2A41"/><path d="M14 18 L22 30 L18 44 L32 52 L46 44 L42 30 L50 18 L40 26 L32 22 L24 26 Z" fill="none" stroke="#F2B134" stroke-width="2.6" stroke-linejoin="round"/><circle cx="26" cy="36" r="2" fill="#E31B23"/><circle cx="38" cy="36" r="2" fill="#E31B23"/><path d="M29 44 L32 47 L35 44" fill="none" stroke="#E31B23" stroke-width="2.2" stroke-linecap="round"/></svg>',
   fire: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z" fill="none" stroke="#F2B134" stroke-width="2" stroke-linejoin="round"/></svg>'
 };
 
