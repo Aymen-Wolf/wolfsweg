@@ -1,3 +1,1 @@
-/* Wolfsweg – الدخول بـGoogle والمزامنة (Firebase).
-   املأ القيم الثلاث من مشروعك في Firebase (انظر README_AR.md)، أو اتركها فارغة: التطبيق يعمل عادياً بدون حساب. */
-window.WOLF_FIREBASE = { apiKey: '', authDomain: '', projectId: '' };
+window.WOLF_FIREBASE = { apiKey: 'AIzaSyDu0ui7IJliVWeclW1RsAAw433D7v5gRPI', authDomain: 'wolfsweg-97dbe.firebaseapp.com', projectId: 'wolfsweg-97dbe' };
