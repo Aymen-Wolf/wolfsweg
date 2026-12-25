@@ -1,2 +1,2 @@
-{"name":"Wolfsweg – رحلة الذئب","short_name":"Wolfsweg","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#FFFFFF","theme_color":"#FFFFFF","dir":"rtl","lang":"ar",
+{"name":"Wolfsweg – رحلة الذئب","short_name":"Wolfsweg","start_url":"./index.html","scope":"./","display":"fullscreen","background_color":"#FFFFFF","theme_color":"#FFFFFF","dir":"rtl","lang":"ar",
 "icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

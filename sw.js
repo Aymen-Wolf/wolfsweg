@@ -1,5 +1,5 @@
 /* Wolfsweg Service Worker: App offline, Audiodateien beim ersten Abspielen speichern */
-const V = 'wolfsweg-v13';
+const V = 'wolfsweg-v14';
 const CORE = ['./', 'index.html', 'app.css', 'manifest.json', 'js/core.js', 'js/sync.js', 'data/config.js', 'js/coach.js', 'js/s_main.js', 'js/s_words.js', 'js/s_story.js', 'js/s_speak.js', 'js/s_job.js',
   'data/words.js', 'data/topics.js', 'data/emoji.js', 'data/phrases.js', 'data/stories.js', 'data/days.js', 'data/interview.js', 'data/content.js', 'data/scenes.js', 'audio/index.js', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => Promise.all(CORE.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting())); });
