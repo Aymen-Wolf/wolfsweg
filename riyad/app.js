@@ -63,6 +63,10 @@ function route() {
 window.addEventListener('hashchange', route);
 
 /* ---------- Gebetszeiten ---------- */
+const WIL=[['أدرار',27.87,-0.29],['الشلف',36.165,1.334],['الأغواط',33.80,2.865],['أم البواقي',35.877,7.113],['باتنة',35.556,6.174],['بجاية',36.755,5.084],['بسكرة',34.85,5.728],['بشار',31.617,-2.215],['البليدة',36.47,2.83],['البويرة',36.375,3.902],['تمنراست',22.785,5.523],['تبسة',35.404,8.124],['تلمسان',34.878,-1.315],['تيارت',35.371,1.317],['تيزي وزو',36.712,4.046],['الجزائر',36.754,3.059],['الجلفة',34.673,3.263],['جيجل',36.82,5.766],['سطيف',36.19,5.41],['سعيدة',34.83,0.151],['سكيكدة',36.876,6.909],['سيدي بلعباس',35.1899,-0.6309],['عنابة',36.9,7.766],['قالمة',36.462,7.426],['قسنطينة',36.365,6.615],['المدية',36.264,2.753],['مستغانم',35.931,0.089],['المسيلة',35.706,4.542],['معسكر',35.398,0.14],['ورقلة',31.949,5.325],['وهران',35.697,-0.633],['البيض',33.683,1.02],['إليزي',26.483,8.467],['برج بوعريريج',36.073,4.761],['بومرداس',36.766,3.477],['الطارف',36.767,8.313],['تندوف',27.674,-8.147],['تيسمسيلت',35.607,1.811],['الوادي',33.368,6.867],['خنشلة',35.436,7.143],['سوق أهراس',36.286,7.951],['تيبازة',36.589,2.447],['ميلة',36.45,6.264],['عين الدفلى',36.265,1.968],['النعامة',33.267,-0.317],['عين تموشنت',35.297,-1.14],['غرداية',32.49,3.673],['غليزان',35.737,0.556],['تيميمون',29.263,0.231],['برج باجي مختار',21.328,0.95],['أولاد جلال',34.42,5.06],['بني عباس',30.13,-2.17],['عين صالح',27.197,2.483],['عين قزام',19.567,5.767],['تقرت',33.1,6.067],['جانت',24.554,9.484],['المغير',33.95,5.92],['المنيعة',30.583,2.883]];
+function nearWil(lat,lng){let best=0,bd=1e9;WIL.forEach((w,k)=>{const d=(w[1]-lat)**2+((w[2]-lng)*Math.cos(lat*Math.PI/180))**2;if(d<bd){bd=d;best=k}});return WIL[best][0]}
+function autoLoc(force){if(!cfg.auto&&!force)return;if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{cfg.lat=p.coords.latitude;cfg.lng=p.coords.longitude;cfg.tz=-new Date().getTimezoneOffset()/60;cfg.city=nearWil(cfg.lat,cfg.lng)+' (موقعي)';saveCfg();const h=location.hash.slice(1).split('/')[0];if(!h||h==='home'||h==='prayer')route();else if(h==='settings')viewSettings()},()=>{force&&toast('لم يُسمح بالموقع. فعّله من إعدادات المتصفح')},{maximumAge:3600000,timeout:15000})}
+
 const PN = ['الفجر', 'الشروق', 'الظهر', 'العصر', 'المغرب', 'العشاء'], PK = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'];
 function prayerToday(d = new Date()) {
   const t = Prayer.times(d, cfg.lat, cfg.lng, cfg.tz); return PK.map((k, i) => t[k] + (cfg.off[i] || 0) / 60);
@@ -404,16 +408,18 @@ function viewSettings() {
   <div class="card"><b>حجم الخط</b><div class="row" style="margin-top:8px"><button class="btn s o" id="f1">أصغر</button><span class="grow" style="text-align:center;font-family:var(--f);font-size:var(--fs)">بسم الله</span><button class="btn s o" id="f2">أكبر</button></div></div>
   <div class="card"><b>المظهر</b><div class="chips">${[['auto', 'تلقائي'], ['day', '☀️ نهار'], ['night', '🌙 ليل']].map(([k, t]) => `<span class="chip ${cfg.theme === k ? 'on' : ''}" data-th="${k}">${t}</span>`).join('')}</div></div>
   <div class="card"><b>القرآن</b><div class="chips">${[['w', 'ورش عن نافع'], ['h', 'حفص عن عاصم']].map(([k, t]) => `<span class="chip ${cfg.riwaya === k ? 'on' : ''}" data-rw="${k}">${t}</span>`).join('')}</div><div class="mut">القارئ (التلاوة تحتاج إنترنت):</div><select id="rc">${reciters.map(([k, t]) => `<option value="${k}" ${cfg.reciter === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
-  <div class="card"><b>مواقيت الصلاة</b><div class="row" style="margin-top:8px"><input type="text" id="cty" value="${E(cfg.city)}" class="grow"><button class="btn s o" id="gps">📍 موقعي</button></div>
+  <div class="card"><b>مواقيت الصلاة</b><div class="mut">المدينة الحالية: ${E(cfg.city)}</div>
+  <label class="row" style="margin-top:8px"><input type="checkbox" id="aut" ${cfg.auto ? 'checked' : ''} style="width:auto"><span class="grow">تلقائي حسب موقعي (GPS) – يتغيّر وحده إذا سافر</span></label>
+  <div class="mut" style="margin-top:8px">أو اختر الولاية:</div><select id="wil"><option value="">—</option>${WIL.map((w, k) => `<option value="${k}" ${cfg.city === w[0] ? 'selected' : ''}>${String(k + 1).padStart(2, '0')} – ${w[0]}</option>`).join('')}</select>
   <div class="mut" style="margin-top:8px">ضبط بالدقائق (+ أو -) ليوافق رزنامة المسجد:</div><div class="row">${PN.map((n, i) => `<label class="sm" style="width:30%">${n}<input type="number" data-off="${i}" value="${cfg.off[i] || 0}"></label>`).join('')}</div></div>
   <div class="card"><b>النسخة الاحتياطية</b><div class="mut">خطبك ودروسك ومسائلك محفوظة في هذا الجهاز. احفظ نسخة في ملف من حين لآخر، ولنقلها إلى جهاز آخر.</div><div class="row" style="margin-top:8px"><button class="btn s" id="bk1">⬇️ حفظ نسخة</button><label class="btn s o">⬆️ استرجاع نسخة<input type="file" id="bk2" accept=".json" hidden></label></div></div>`;
   $('#f1').onclick = () => { cfg.fs = Math.max(14, cfg.fs - 1); saveCfg(); applyTheme() }; $('#f2').onclick = () => { cfg.fs = Math.min(34, cfg.fs + 1); saveCfg(); applyTheme() };
   $$('[data-th]').forEach(c => c.onclick = () => { cfg.theme = c.dataset.th; saveCfg(); applyTheme(); viewSettings() });
   $$('[data-rw]').forEach(c => c.onclick = () => { cfg.riwaya = c.dataset.rw; saveCfg(); viewSettings() });
   $('#rc').onchange = e => { cfg.reciter = e.target.value; saveCfg(); toast('حُفظ ✓') };
-  $('#cty').onchange = e => { cfg.city = e.target.value; saveCfg() };
+  $('#aut').onchange = e => { cfg.auto = e.target.checked; saveCfg(); if (cfg.auto) { toast('جارٍ تحديد الموقع…'); autoLoc(true) } };
+  $('#wil').onchange = e => { const w = WIL[+e.target.value]; if (!w) return; cfg.auto = false; cfg.lat = w[1]; cfg.lng = w[2]; cfg.tz = 1; cfg.city = w[0]; saveCfg(); toast('حُفظ: ' + w[0]); viewSettings() };
   $$('[data-off]').forEach(x => x.onchange = () => { cfg.off[+x.dataset.off] = +x.value || 0; saveCfg(); toast('حُفظ ✓') });
-  $('#gps').onclick = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => { cfg.lat = p.coords.latitude; cfg.lng = p.coords.longitude; cfg.city = 'موقعي الحالي'; saveCfg(); toast('حُفظ الموقع ✓'); viewSettings() }, () => toast('لم يُسمح بالموقع')) : toast('غير متوفّر');
   $('#bk1').onclick = () => { const data = { v: 1, at: new Date().toISOString(), docs: docs(), notes: S.get('notes', []), fav: S.get('fav', []), cfg }; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = 'riyad_alfath_nuskha_' + new Date().toISOString().slice(0, 10) + '.json'; a.click() };
   $('#bk2').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => { const d = JSON.parse(t); if (!confirm('سيتمّ دمج النسخة مع ما في الجهاز. متابعة؟')) return; const ids = new Set(docs().map(x => x.id)); saveDocs(docs().concat((d.docs || []).filter(x => !ids.has(x.id)))); const nids = new Set(S.get('notes', []).map(x => x.id)); S.set('notes', S.get('notes', []).concat((d.notes || []).filter(x => !nids.has(x.id)))); toast('استُرجعت ✓') }).catch(() => toast('الملف غير صالح')) };
 }
@@ -428,5 +434,5 @@ function viewAbout() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
   try { BOOKS = await (await fetch('books/index.json')).json() } catch (e) { BOOKS = [] }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
-  route();
+  route(); autoLoc();
 })();
