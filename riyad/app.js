@@ -15,6 +15,7 @@ const S = {
   set(k, v) {
     if (SYNCK.includes(k)) { // Änderungszeit pro Eintrag + gelöschte merken (für die Synchronisierung)
       const old = new Map(S.get(k, []).map(x => [kid(x), x])), now = Date.now(), del = S.get('del', {}); let ch = false;
+      v.forEach(x => { const o = old.get(kid(x)); if (!o || JSON.stringify(Object.assign({}, o, { up: 0 })) !== JSON.stringify(Object.assign({}, x, { up: 0 }))) { x.up = now; ch = true } old.delete(kid(x)) });
       old.forEach((x, id) => { del[k + ':' + id] = now; ch = true });
       if (ch) { S.raw('del', del); window.Cloud && Cloud.dirty() }
     }
