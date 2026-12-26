@@ -1,4 +1,4 @@
-const SHELL='riyad-shell-v1', BOOKS='riyad-books';
+const SHELL='riyad-shell-v2', BOOKS='riyad-books';
 const CORE=['./','index.html','app.css','app.js','search.worker.js','data/prayer.js','data/quran.json','data/adhkar.json','books/index.json','manifest.json','icons/icon-192.png','icons/icon-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(SHELL).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('riyad-shell')&&k!==SHELL).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

@@ -8,9 +8,18 @@ const AR = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
 let BOOKS = [], QURAN = null, ADHKAR = null, worker = null;
 
 /* ---------- Speicher ---------- */
+const SYNCK = ['docs', 'notes', 'fav'], kid = x => x.id || (x.b + '_' + x.i);
 const S = {
   get(k, d) { try { const v = localStorage.getItem('riyad_' + k); return v ? JSON.parse(v) : d } catch (e) { return d } },
-  set(k, v) { try { localStorage.setItem('riyad_' + k, JSON.stringify(v)) } catch (e) { toast('تعذّر الحفظ: المساحة ممتلئة') } }
+  raw(k, v) { try { localStorage.setItem('riyad_' + k, JSON.stringify(v)) } catch (e) { toast('تعذّر الحفظ: المساحة ممتلئة') } },
+  set(k, v) {
+    if (SYNCK.includes(k)) { // Änderungszeit pro Eintrag + gelöschte merken (für die Synchronisierung)
+      const old = new Map(S.get(k, []).map(x => [kid(x), x])), now = Date.now(), del = S.get('del', {}); let ch = false;
+      old.forEach((x, id) => { del[k + ':' + id] = now; ch = true });
+      if (ch) { S.raw('del', del); window.Cloud && Cloud.dirty() }
+    }
+    S.raw(k, v);
+  }
 };
 const cfg = Object.assign({ fs: 19, theme: 'auto', riwaya: 'w', reciter: 'warsh/warsh_yassin_al_jazaery_64kbps', lat: 35.1899, lng: -0.6309, tz: 1, city: 'سيدي بلعباس', off: [0, 0, 0, 0, 0, 0], scope: null }, S.get('cfg', {}));
 const saveCfg = () => S.set('cfg', cfg);
@@ -51,6 +60,67 @@ async function downloadBook(id, bar) {
   if (!r.ok) throw new Error('net'); await c.put('books/' + id + '.json', r.clone()); if (bar) bar.style.width = '100%'; return true;
 }
 
+
+/* ---------- Speicherung im Google-Konto (Firebase, gleiches Projekt wie Wolfsweg) ---------- */
+const Cloud = (() => {
+  const C = () => window.WOLF_FIREBASE || {}, ON = () => !!(C().apiKey && C().projectId), SDK = 'https://www.gstatic.com/firebasejs/10.12.2/', PART = 300000;
+  let fbP = null, busy = false, t = null, again = false;
+  const add = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('offline')); document.head.appendChild(s) });
+  const fb = () => fbP || (fbP = (async () => {
+    if (!window.firebase) { await add(SDK + 'firebase-app-compat.js'); await add(SDK + 'firebase-auth-compat.js') }
+    if (!firebase.apps.length) firebase.initializeApp({ apiKey: C().apiKey, authDomain: C().authDomain || C().projectId + '.firebaseapp.com', projectId: C().projectId });
+    const auth = firebase.auth(); await new Promise(ok => { const off = auth.onAuthStateChanged(() => { off(); ok() }) }); return auth;
+  })().catch(e => { fbP = null; throw e }));
+  const user = () => S.get('user', null);
+  async function tok() { const u = (await fb()).currentUser; if (!u) { S.raw('user', null); throw new Error('nologin') } return { uid: u.uid, id: await u.getIdToken() } }
+  const url = (a, d) => `https://firestore.googleapis.com/v1/projects/${C().projectId}/databases/(default)/documents/users/${a.uid}/riyad/${d}`;
+  async function req(m, u, a, body) { const r = await fetch(u, { method: m, headers: { Authorization: 'Bearer ' + a.id, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); if (r.status === 404) return null; const j = await r.json(); if (!r.ok) throw new Error((j.error && j.error.message) || 'http ' + r.status); return j }
+  async function down(a) { const m = await req('GET', url(a, 'meta'), a); if (!m) return null; const n = +m.fields.n.integerValue; let s = ''; for (let i = 0; i < n; i++) s += (await req('GET', url(a, 'p' + i), a)).fields.d.stringValue; return JSON.parse(s) }
+  async function up(a, st) { const s = JSON.stringify(st), n = Math.max(1, Math.ceil(s.length / PART)); for (let i = 0; i < n; i++) await req('PATCH', url(a, 'p' + i), a, { fields: { d: { stringValue: s.slice(i * PART, (i + 1) * PART) } } }); await req('PATCH', url(a, 'meta'), a, { fields: { n: { integerValue: String(n) }, at: { integerValue: String(Date.now()) } } }) }
+  const localSt = () => ({ docs: S.get('docs', []), notes: S.get('notes', []), fav: S.get('fav', []), del: S.get('del', {}) });
+  function merge(L, R) {
+    const del = Object.assign({}, R.del || {}); Object.entries(L.del || {}).forEach(([k, v]) => { if (!(del[k] >= v)) del[k] = v });
+    const out = { del };
+    SYNCK.forEach(k => { const m = new Map(); [...(R[k] || []), ...(L[k] || [])].forEach(x => { const id = kid(x), o = m.get(id); if (!o || (x.up || 0) >= (o.up || 0)) m.set(id, x) }); out[k] = [...m.values()].filter(x => !(del[k + ':' + kid(x)] > (x.up || 0))).sort((x, y) => (y.up || 0) - (x.up || 0)) });
+    return out;
+  }
+  async function sync(quiet) {
+    if (!ON() || !user() || !navigator.onLine) return false; if (busy) { again = true; return false } busy = true;
+    try { const a = await tok(), R = await down(a), L = localSt(), M = R ? merge(L, R) : L; const same = R && JSON.stringify(M) === JSON.stringify(R);
+      const changedLocal = JSON.stringify(M) !== JSON.stringify(L);
+      if (changedLocal) { SYNCK.forEach(k => S.raw(k, M[k])); S.raw('del', M.del) }
+      if (!same) await up(a, M); S.raw('synced', Date.now());
+      if (changedLocal && !quiet) { const h = location.hash.split('/')[0]; if (!/#doc|#note/.test(h)) route() }
+      return true;
+    } catch (e) { console.warn('sync', e.message); return false } finally { busy = false; if (again) { again = false; setTimeout(() => sync(true), 1000) } }
+  }
+  return {
+    on: ON, user, sync,
+    dirty() { if (!ON() || !user()) return; clearTimeout(t); t = setTimeout(() => sync(true), 4000) },
+    async login() {
+      const auth = await fb(), p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); let r;
+      try { r = await auth.signInWithPopup(p) } catch (e) { if (/popup-blocked|operation-not-supported|web-storage/.test(e.code || '')) { sessionStorage.setItem('riyad_redirect', '1'); await auth.signInWithRedirect(p); return } throw e }
+      S.raw('user', { email: r.user.email, name: r.user.displayName || '' }); await sync();
+    },
+    async back() { if (!ON() || !sessionStorage.getItem('riyad_redirect')) return; sessionStorage.removeItem('riyad_redirect'); try { const auth = await fb(), r = await auth.getRedirectResult(); if (r && r.user) { S.raw('user', { email: r.user.email, name: r.user.displayName || '' }); await sync(); toast('✓ رُبط الحساب') } } catch (e) { toast('تعذّر الدخول') } },
+    async logout() { await sync(true); try { await (await fb()).signOut() } catch (e) { } S.raw('user', null) },
+    err(e) { const c = (e && (e.code || e.message)) || ''; return /popup-closed|cancelled/.test(c) ? 'لم يُختر حساب' : c === 'offline' ? 'لا يوجد إنترنت' : /unauthorized-domain/.test(c) ? 'الرابط غير مسموح في Firebase' : 'تعذّر الدخول: ' + c }
+  };
+})();
+window.Cloud = Cloud;
+function cloudCard() {
+  if (!Cloud.on()) return `<div class="card"><b>☁️ الحفظ الدائم</b><div class="mut">غير مُعدّ بعد.</div></div>`;
+  const u = Cloud.user(), s = S.get('synced', 0);
+  return u ? `<div class="card"><b>☁️ الحفظ الدائم: مربوط ✓</b><div class="mut">${E(u.email)} · تُحفظ خطبك ودروسك ومسائلك في حسابك تلقائياً${s ? ' · آخر حفظ: ' + E(new Date(s).toLocaleString('ar-DZ', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })) : ''}</div><div class="row" style="margin-top:8px"><button class="btn s" id="csy">مزامنة الآن</button><button class="btn s o" id="clo">خروج من الحساب</button></div></div>`
+    : `<div class="card"><b>☁️ الحفظ الدائم</b><div class="mut">اربط التطبيق بحساب Google مرة واحدة، فتُحفظ خطبك ودروسك ومسائلك في حسابك وتبقى ولو حُذف التطبيق أو تغيّر الهاتف.</div><button class="btn gold" id="cli" style="margin-top:8px">ربط بحساب Google</button></div>`;
+}
+function bindCloud(after) {
+  const l = $('#cli'), y = $('#csy'), o = $('#clo');
+  l && (l.onclick = async () => { l.disabled = true; l.textContent = 'جارٍ…'; try { await Cloud.login(); toast('✓ رُبط الحساب وحُفظت بياناتك'); } catch (e) { toast(Cloud.err(e), 4000) } after() });
+  y && (y.onclick = async () => { y.textContent = 'جارٍ…'; toast(await Cloud.sync() ? 'حُفظ ✓' : 'تعذّر: تحقّق من الإنترنت'); after() });
+  o && (o.onclick = async () => { if (!confirm('الخروج من الحساب؟ تبقى بياناتك في الجهاز وفي الحساب.')) return; await Cloud.logout(); after() });
+}
+
 /* ---------- Navigation ---------- */
 const NAV = [['home', '🏠', 'الرئيسية'], ['search', '🔎', 'البحث'], ['lib', '📚', 'المكتبة'], ['quran', '📖', 'القرآن'], ['work', '🕌', 'خطبي ودروسي'], ['more', '☰', 'المزيد']];
 function navHtml() { const h = location.hash.split('/')[0].slice(1) || 'home'; return NAV.map(([k, i, t]) => `<a href="#${k}" class="${h === k ? 'on' : ''}"><i>${i}</i>${t}</a>`).join('') }
@@ -84,6 +154,7 @@ function home() {
   <div class="card"><div class="row"><div class="grow"><h3 style="margin:0">مواقيت الصلاة – ${E(cfg.city)}</h3><div class="mut">${E(d.toLocaleDateString('ar-DZ', { weekday: 'long', day: 'numeric', month: 'long' }))} · ${E(hij)}</div></div><a class="btn s o" href="#prayer">المزيد</a></div><div style="margin-top:10px">${prayerHtml()}</div></div>
   <div class="card"><form class="search" onsubmit="event.preventDefault();location.hash='#search/'+encodeURIComponent(this.q.value)"><input name="q" type="search" placeholder="ابحث عن مسألة في كل الكتب… مثلاً: المسح على الخفين"><button class="btn">بحث</button></form></div>
   ${last ? `<div class="card"><div class="mut">تابع القراءة</div><a class="item" href="#read/${last.b}/${last.i}"><b>${E(last.t)}</b><div class="mut">${E(last.s)}</div></a></div>` : ''}
+  ${Cloud.on() && !Cloud.user() && !S.get('cloudHint', 0) ? cloudCard() : ''}
   <div class="tiles">
     <div class="tile" onclick="location.hash='#work/k'"><i>🕌</i><b>خطبي</b></div>
     <div class="tile" onclick="location.hash='#work/d'"><i>📝</i><b>دروسي</b></div>
@@ -95,7 +166,7 @@ function home() {
     <div class="tile" onclick="location.hash='#settings'"><i>⚙️</i><b>الإعدادات</b></div>
   </div>
   <div class="orn"></div><p class="mut" style="text-align:center">«من يرد الله به خيرًا يفقّهه في الدين» – متفق عليه</p>`;
-  setupHint();
+  bindCloud(home); setupHint();
 }
 async function setupHint() {
   const core = BOOKS.filter(b => b.core); let miss = [];
@@ -137,7 +208,7 @@ function runSearch(q, ids) {
   let n = 0;
   worker.onmessage = e => {
     const m = e.data; if (m.id !== sid) return;
-    if (m.done) { lastSearch.terms = m.terms || []; const t = m.total || 0; $('#sst') && ($('#sst').innerHTML = t ? `وُجدت ${AR(t)} نتيجة في ${AR(Object.keys(lastSearch.res).length)} كتاب` : 'لا نتائج. جرّب كلمات أقلّ أو صيغة أخرى للكلمة.'); $('#sbar') && ($('#sbar').style.width = '100%'); renderGroups(); return }
+    if (m.done) { lastSearch.terms = m.terms || []; const t = m.total || 0; $('#sst') && ($('#sst').innerHTML = t ? `وُجدت ${AR(t)} نتيجة في ${AR(Object.keys(lastSearch.res).length)} كتاب` : 'لا نتائج. جرّب كلمات أقلّ أو صيغة أخرى للكلمة.'); $('#sbar') && ($('#sbar').style.width = '100%'); renderGroups(); $('#sres') && $('#sres').insertAdjacentHTML('beforeend', webBox(q, !t)); return }
     n++; $('#sbar') && ($('#sbar').style.width = (n / ids.length * 100) + '%');
     if (m.missing) { lastSearch.res[m.book] = { missing: true }; renderGroups(); return }
     if (m.count) { lastSearch.res[m.book] = m; renderGroups() }
@@ -152,6 +223,19 @@ function renderGroups() {
     ${m.hits.map(h => `<div class="res"><div class="src">${b.vols > 1 ? 'ج' + AR(h.v) + ' · ' : ''}ص${AR(h.p)}${h.sc === 3 ? ' · <span class="badge">مطابقة تامة</span>' : h.sc === 2 ? ' · <span class="badge">قريبة</span>' : ''}</div><div class="tx">${hl(h.snip, re)}</div><div class="row"><a class="btn s o" href="#read/${id}/${h.i}/${encodeURIComponent(lastSearch.q)}">افتح الصفحة</a><button class="btn s o" onclick="addToDocSheet('${id}',${h.i})">➕ إلى خطبة/درس</button><button class="btn s o" onclick="favPage('${id}',${h.i})">⭐</button></div></div>`).join('')}
     ${m.count > 60 ? `<div class="mut" style="padding-top:8px">تظهر أول ٦٠ نتيجة. للمزيد اجعل البحث أدقّ.</div>` : ''}</div>`;
   }).join('');
+}
+
+
+/* ---------- Suche im Internet ---------- */
+function webBox(q, empty) {
+  const e = encodeURIComponent, g = s => 'https://www.google.com/search?q=' + e(q + ' ' + s);
+  const ask = 'أجب على المذهب المالكي أولاً ثم اذكر الخلاف إن وُجد، واذكر لكل قول مصدره (الكتاب والمؤلف والجزء والصفحة)، ولا تذكر حديثاً إلا مع تخريجه ودرجته، وقل «لا أعلم» إن لم تتأكد. المسألة: ' + q;
+  return `<div class="card"><b>${empty ? 'لم تجد المسألة؟' : 'تريد المزيد؟'} ابحث في الإنترنت</b><div class="row" style="margin-top:8px">
+  <a class="btn s o" target="_blank" rel="noopener" href="${g('site:shamela.ws')}">📚 المكتبة الشاملة</a>
+  <a class="btn s o" target="_blank" rel="noopener" href="https://dorar.net/hadith/search?q=${e(q)}">📜 الدرر السنية (الأحاديث)</a>
+  <a class="btn s o" target="_blank" rel="noopener" href="${g('(site:shamela.ws OR site:dorar.net OR site:islamweb.net OR site:binbaz.org.sa OR site:marw.dz)')}">🔎 Google في مواقع العلم</a>
+  <a class="btn s o" target="_blank" rel="noopener" href="https://chatgpt.com/?q=${e(ask)}">💬 ChatGPT</a></div>
+  <div class="mut" style="margin-top:6px">تنبيه: ChatGPT قد يخطئ في العزو والأحاديث. تحقّق من كل نقل في الكتب قبل أن تنقله في خطبة أو درس.</div></div>`;
 }
 
 /* ---------- Bibliothek ---------- */
@@ -298,7 +382,7 @@ function viewDoc(id) {
       box.innerHTML = out.slice(0, 40).map(([s, k]) => `<div class="res"><div class="tx">${E(s.h[k])}</div><div class="src">سورة ${E(s.name)} · ${AR(k + 1)}</div><button class="btn s gold" data-ins="${E('﴿' + s.h[k] + '﴾ [' + s.name + ': ' + (k + 1) + ']')}" data-src="${E('سورة ' + s.name + '، الآية ' + (k + 1))}">أدرج</button></div>`).join('') || 'لا نتائج';
     } else {
       if (!worker) worker = new Worker('search.worker.js'); const sid = uid(); box.innerHTML = 'جارٍ البحث…'; const acc = [];
-      worker.onmessage = ev => { const m = ev.data; if (m.id !== sid) return; if (m.count) { const b = bookById(m.book); m.hits.slice(0, 8).forEach(h => acc.push(`<div class="res"><div class="src">${E(srcText(b, h.v, h.p))}</div><div class="tx">${E(h.snip)}</div><div class="row"><button class="btn s gold" data-bk="${m.book}" data-i="${h.i}">أدرج</button><a class="btn s o" href="#read/${m.book}/${h.i}" target="_blank">افتح</a></div></div>`)); box.innerHTML = acc.join('') } if (m.done && !acc.length) box.innerHTML = 'لا نتائج' };
+      worker.onmessage = ev => { const m = ev.data; if (m.id !== sid) return; if (m.count) { const b = bookById(m.book); m.hits.slice(0, 8).forEach(h => acc.push(`<div class="res"><div class="src">${E(srcText(b, h.v, h.p))}</div><div class="tx">${E(h.snip)}</div><div class="row"><button class="btn s gold" data-bk="${m.book}" data-i="${h.i}">أدرج</button><a class="btn s o" href="#read/${m.book}/${h.i}" target="_blank">افتح</a></div></div>`)); box.innerHTML = acc.join('') } if (m.done) { if (!acc.length) box.innerHTML = 'لا نتائج في الكتب.'; box.insertAdjacentHTML('beforeend', webBox(q, !acc.length)) } };
       worker.postMessage({ q, books: scopeIds(), id: sid, max: 50 });
     }
   };
@@ -404,7 +488,7 @@ function viewMore() {
 }
 function viewSettings() {
   const reciters = [['warsh/warsh_yassin_al_jazaery_64kbps', 'ياسين الجزائري (ورش)'], ['warsh/warsh_ibrahim_aldosary_128kbps', 'إبراهيم الدوسري (ورش)'], ['warsh/warsh_Abdul_Basit_128kbps', 'عبد الباسط (ورش)'], ['Husary_128kbps', 'الحصري (حفص)'], ['Minshawy_Murattal_128kbps', 'المنشاوي (حفص)'], ['Alafasy_128kbps', 'العفاسي (حفص)']];
-  V.innerHTML = `<h2>الإعدادات</h2>
+  V.innerHTML = `<h2>الإعدادات</h2>${cloudCard()}
   <div class="card"><b>حجم الخط</b><div class="row" style="margin-top:8px"><button class="btn s o" id="f1">أصغر</button><span class="grow" style="text-align:center;font-family:var(--f);font-size:var(--fs)">بسم الله</span><button class="btn s o" id="f2">أكبر</button></div></div>
   <div class="card"><b>المظهر</b><div class="chips">${[['auto', 'تلقائي'], ['day', '☀️ نهار'], ['night', '🌙 ليل']].map(([k, t]) => `<span class="chip ${cfg.theme === k ? 'on' : ''}" data-th="${k}">${t}</span>`).join('')}</div></div>
   <div class="card"><b>القرآن</b><div class="chips">${[['w', 'ورش عن نافع'], ['h', 'حفص عن عاصم']].map(([k, t]) => `<span class="chip ${cfg.riwaya === k ? 'on' : ''}" data-rw="${k}">${t}</span>`).join('')}</div><div class="mut">القارئ (التلاوة تحتاج إنترنت):</div><select id="rc">${reciters.map(([k, t]) => `<option value="${k}" ${cfg.reciter === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -413,6 +497,7 @@ function viewSettings() {
   <div class="mut" style="margin-top:8px">أو اختر الولاية:</div><select id="wil"><option value="">—</option>${WIL.map((w, k) => `<option value="${k}" ${cfg.city === w[0] ? 'selected' : ''}>${String(k + 1).padStart(2, '0')} – ${w[0]}</option>`).join('')}</select>
   <div class="mut" style="margin-top:8px">ضبط بالدقائق (+ أو -) ليوافق رزنامة المسجد:</div><div class="row">${PN.map((n, i) => `<label class="sm" style="width:30%">${n}<input type="number" data-off="${i}" value="${cfg.off[i] || 0}"></label>`).join('')}</div></div>
   <div class="card"><b>النسخة الاحتياطية</b><div class="mut">خطبك ودروسك ومسائلك محفوظة في هذا الجهاز. احفظ نسخة في ملف من حين لآخر، ولنقلها إلى جهاز آخر.</div><div class="row" style="margin-top:8px"><button class="btn s" id="bk1">⬇️ حفظ نسخة</button><label class="btn s o">⬆️ استرجاع نسخة<input type="file" id="bk2" accept=".json" hidden></label></div></div>`;
+  bindCloud(viewSettings);
   $('#f1').onclick = () => { cfg.fs = Math.max(14, cfg.fs - 1); saveCfg(); applyTheme() }; $('#f2').onclick = () => { cfg.fs = Math.min(34, cfg.fs + 1); saveCfg(); applyTheme() };
   $$('[data-th]').forEach(c => c.onclick = () => { cfg.theme = c.dataset.th; saveCfg(); applyTheme(); viewSettings() });
   $$('[data-rw]').forEach(c => c.onclick = () => { cfg.riwaya = c.dataset.rw; saveCfg(); viewSettings() });
@@ -435,4 +520,6 @@ function viewAbout() {
   try { BOOKS = await (await fetch('books/index.json')).json() } catch (e) { BOOKS = [] }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });
   route(); autoLoc();
+  Cloud.back().then(() => Cloud.sync());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') Cloud.sync(); else Cloud.user() && Cloud.sync(true) });
 })();
