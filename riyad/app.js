@@ -69,7 +69,7 @@ function prayerToday(d = new Date()) {
 }
 function prayerHtml() {
   const t = prayerToday(), now = new Date(), h = now.getHours() + now.getMinutes() / 60; let nx = t.findIndex((x, i) => i !== 1 && x > h); if (nx < 0) nx = 0;
-  return `<div class="pt">${t.map((x, i) => `<div class="${i === nx ? 'next' : ''}"><span>${PN[i]}</span><b>${AR(Prayer.fmt(x))}</b></div>`).join('')}</div>`;
+  return `<div class="pt">${t.map((x, i) => `<div class="${i === nx ? 'next' : ''}"><span>${PN[i]}</span><b>${Prayer.fmt(x)}</b></div>`).join('')}</div>`;
 }
 
 /* ---------- Startseite ---------- */
@@ -388,7 +388,7 @@ function viewFav() {
 function viewPrayer() {
   const days = []; for (let k = 0; k < 7; k++) { const d = new Date(); d.setDate(d.getDate() + k); days.push([d, prayerToday(d)]) }
   V.innerHTML = `<h2>مواقيت الصلاة</h2><div class="card">${prayerHtml()}</div>
-  <div class="card" style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><tr>${['اليوم', ...PN].map(x => `<th class="mut sm" style="padding:6px">${x}</th>`).join('')}</tr>${days.map(([d, t]) => `<tr>${[d.toLocaleDateString('ar-DZ', { weekday: 'short', day: 'numeric' }), ...t.map(x => AR(Prayer.fmt(x)))].map(x => `<td style="padding:6px;border-top:1px solid var(--line)">${x}</td>`).join('')}</tr>`).join('')}</table></div>
+  <div class="card" style="overflow:auto"><table style="width:100%;border-collapse:collapse;text-align:center"><tr>${['اليوم', ...PN].map(x => `<th class="mut sm" style="padding:6px">${x}</th>`).join('')}</tr>${days.map(([d, t]) => `<tr>${[d.toLocaleDateString('ar-DZ', { weekday: 'short', day: 'numeric' }), ...t.map(x => Prayer.fmt(x))].map(x => `<td style="padding:6px;border-top:1px solid var(--line)">${x}</td>`).join('')}</tr>`).join('')}</table></div>
   <div class="card mut">الحساب فلكي داخل الهاتف: الفجر ١٨°، والعشاء ١٧°، والعصر عند صيرورة ظل الشيء مثله. قد تختلف دقيقة أو دقيقتين عن رزنامة وزارة الشؤون الدينية؛ يمكن ضبط كل صلاة في الإعدادات.</div>`;
 }
 
