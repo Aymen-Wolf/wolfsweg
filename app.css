@@ -118,3 +118,17 @@ hr{border:0;border-top:1px solid var(--line);margin:14px 0}
 .debtcard.ok{border-inline-start-color:var(--green)}.debtcard.ok .dnum{background:var(--green)}
 @media (display-mode: fullscreen){.flag{height:calc(max(env(safe-area-inset-top),30px) + 6px);border-top:max(env(safe-area-inset-top),30px) solid var(--bg)}}
 [data-theme=night] .flag i:nth-child(1){background:#4A4A4A}
+
+/* v1.4 */
+.thbtn{width:36px;height:36px;border-radius:10px;border:0;background:none;color:inherit;font-size:22px;font-family:system-ui,"Segoe UI Symbol",sans-serif;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.thbtn:active{background:var(--line2)}
+.reward{text-align:center;padding:18px 16px;border-radius:18px;border:2px solid #D4A72C;background:var(--card)}
+.rw-ico{font-size:52px;line-height:1;margin-bottom:6px;animation:rwpop .6s ease-out}
+.rw-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.rw-stats div{border:1px solid var(--line2);border-radius:12px;padding:8px 4px}
+.rw-stats b{display:block;font-size:22px}.rw-stats span{font-size:12px;opacity:.8}
+.rw-badge{display:inline-block;margin-top:4px;padding:6px 14px;border-radius:999px;background:#D4A72C22;border:1px solid #D4A72C;font-weight:700}
+@keyframes rwpop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:99;overflow:hidden}
+.confetti span{position:absolute;top:-40px;animation:cfall 2.8s ease-in forwards}
+@keyframes cfall{to{transform:translateY(110vh) rotate(540deg);opacity:.8}}

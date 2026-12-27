@@ -45,6 +45,10 @@ C.tasksFor = (d) => {
   if (d % 7 === 3 || d % 7 === 6) add('writing', 'كتابة قصيرة', 10, '#/writing/' + (D.writing || 'w01') + '/day/' + d, 'extra');
   if (d >= 5 && (d >= 22 || d % 3 === 2)) add('sim', 'محاكي المحادثة', 8, '#/sim/' + (D.sim || 's01') + '/day/' + d, 'extra');
   if (wd) add('test', 'اختبار الأسبوع ' + (d / 7), 20, '#/test/' + (d / 7) + '/day/' + d, 'core');
+  /* v1.4: mit Zusatzaufgaben bis 90 Minuten auffuellen (zaehlen nie als Schuld) */
+  { let tot = T.reduce((a, t) => a + t.min, 0); const has = id => T.some(t => t.id === id); const sid = (L, k) => (L && L.length ? (L[k % L.length].id) : null);
+    const C2 = [['quick', 'الرد السريع', 6, '#/quick/day/' + d], ['sim', 'محاكي المحادثة', 8, sid(W.D.sim, d + 3) && '#/sim/' + sid(W.D.sim, d + 3) + '/day/' + d], ['reading', 'اقرأ', 12, sid(W.D.reading, d) && '#/reading/' + sid(W.D.reading, d) + '/day/' + d], ['writing', 'كتابة قصيرة', 10, sid(W.D.writing, d) && '#/writing/' + sid(W.D.writing, d) + '/day/' + d], ['grammar', 'قل الجملة صحيحة', 5, '#/grammar/day/' + d], ['numbers', 'الأرقام والأوقات', 5, '#/numbers/day/' + d]];
+    for (const x of C2) { if (tot >= C.BUDGET - 3) break; if (!x[3] || has(x[0])) continue; add(x[0], x[1], x[2], x[3], 'extra'); tot += x[2]; } }
   /* importierter Plan */
   const P = S().plan; if (P && P.extra && P.extra.length) P.extra.forEach((x, i) => add('plan' + i, x.label, x.min || 5, x.href || '#/home', 'extra'));
   return T;
@@ -65,7 +69,8 @@ C.advance = () => { const s = S(); if (!s.started) return; const t = W.todayKey(
 C.nextNow = () => { const s = S(); if (C.dayComplete(s.dayPtr) && s.dayPtr < C.MAXDAY()) { s.dayPtr++; C.dayState(s.dayPtr); s.lastAdvance = W.todayKey(); W.save(); return true; } return false; };
 
 /* Heutige Liste nach Zeitbudget */
-C.today = () => { const s = S(); const budget = s.settings.budget || 120; const open = C.openDays(); const list = [];
+C.BUDGET = 90;
+C.today = () => { const s = S(); const budget = C.BUDGET; const open = C.openDays(); const list = [];
   open.forEach(d => { const debt = d < s.dayPtr; C.tasksFor(d).forEach(t => { if (!C.isDone(d, t.id) && (t.kind === 'core' || !debt)) list.push(Object.assign({ day: d, debt }, t)); }); });
   const doneToday = []; C.tasksFor(s.dayPtr).forEach(t => { if (C.isDone(s.dayPtr, t.id)) doneToday.push(Object.assign({ day: s.dayPtr, isDone: true }, t)); });
   const pr = { cards: 1, story: 2, words: 3, phrases: 4, speak: 5, iq: 6, diktat: 7, shadow: 8, test: 2, sounds: 9, numbers: 9, quick: 9, grammar: 10, reading: 11, writing: 11, sim: 12 };
@@ -77,9 +82,33 @@ C.today = () => { const s = S(); const budget = s.settings.budget || 120; const 
   todayL.forEach(t => { if (used + t.min <= budget || !now.length) { now.push(t); used += t.min; } else later.push(t); });
   /* v1.3: Restzeit mit dem naechsten Lerntag fuellen (voraus) */
   const ahead = []; const nd = s.dayPtr + 1;
-  if (!later.length && nd <= C.MAXDAY() && budget - used >= 8) C.tasksFor(nd).filter(t => t.kind === 'core' && t.id !== 'cards' && !C.isDone(nd, t.id))
+  if (false && nd <= C.MAXDAY()) C.tasksFor(nd).filter(t => t.kind === 'core' && t.id !== 'cards' && !C.isDone(nd, t.id))
     .sort((a, b) => (pr[a.id] || 13) - (pr[b.id] || 13)).forEach(t => { if (used + t.min <= budget) { ahead.push(Object.assign({ day: nd, ahead: true }, t)); used += t.min; } });
   return { now, later, ahead, debts, done: doneToday, used, budget }; };
+/* v1.4: Mehr lernen nach den 90 Minuten – ohne Einfluss auf Reise, Reihenfolge und Schulden */
+C.bonus = () => { const s = S(); const d = s.dayPtr; const D = C.dayData(d) || {}; const L = [];
+  const add = (ico, label, sub, href) => L.push({ ico, label, sub, href });
+  add('🧠', 'مراجعة ما تعلّمته', 'كلمات الرحلة السابقة', '#/review/learned');
+  add('📚', 'قائمتي الكبيرة', 'هدفك اليوم ' + s.settings.goalWords + ' كلمة', '#/review');
+  if (d > 1) add('🎧', 'قصة سابقة', 'استماع من جديد', '#/story/' + C.oldStory(d));
+  add('💬', 'الرد السريع', 'ردود يومية بسرعة', '#/quick');
+  if ((W.D.sim || []).length) add('🗣️', 'محاكي المحادثة', 'حوار كامل', '#/sim/' + (W.D.sim[(d + 3) % W.D.sim.length].id || 's01'));
+  if ((W.D.reading || []).length) add('📖', 'اقرأ نصاً', 'قراءة قصيرة', '#/reading/' + (W.D.reading[d % W.D.reading.length].id || 'r01'));
+  if ((W.D.writing || []).length) add('✍️', 'كتابة قصيرة', 'رسالة أو جواب', '#/writing/' + (W.D.writing[d % W.D.writing.length].id || 'w01'));
+  add('💼', 'أسئلة المقابلة', 'تمرّن على أي سؤال', '#/interview');
+  return L; };
+/* v1.4: Belohnung, wenn alle Aufgaben des Tages erledigt sind */
+C.MILES = [[3, '🥉', '3 أيام متتالية'], [7, '🥈', 'أسبوع كامل'], [14, '🥇', 'أسبوعان'], [30, '🏅', 'شهر كامل – بدأت تتكلم!'], [60, '🎖️', 'شهران'], [100, '👑', '100 يوم – الرحلة كاملة']];
+C.dayFinished = () => { const p = C.today(); return !C.restToday() && !p.now.length && !p.debts.length && p.done.length > 0; };
+C.rewardHtml = () => { const s = S(); const st = C.streak(); const l = s.logs[W.todayKey()] || {}; const mins = Math.round((l.sec || 0) / 60);
+  const next = C.MILES.find(m => m[0] > st), got = C.MILES.filter(m => m[0] <= st).slice(-1)[0];
+  return '<div class="reward"><div class="rw-ico">🏆</div><div class="big">أحسنت يا ذئب! أنهيت يومك</div>'
+    + '<div class="rw-stats"><div><b>' + st + '</b><span>🔥 أيام متتالية</span></div><div><b>' + (l.words || 0) + '</b><span>كلمة جديدة</span></div><div><b>' + (mins || C.BUDGET) + '</b><span>دقيقة اليوم</span></div></div>'
+    + (got ? '<div class="rw-badge">' + got[1] + ' ' + got[2] + '</div>' : '')
+    + (next ? '<div class="tiny mut" style="margin-top:6px">الوسام القادم بعد ' + (next[0] - st) + ' ' + ((next[0] - st) === 1 ? 'يوم' : 'أيام') + ': ' + next[1] + ' ' + next[2] + '</div>' : '')
+    + '<div class="small mut" style="margin:10px 0">غداً اليوم ' + Math.min(s.dayPtr + 1, C.MAXDAY()) + ' بموضوع جديد. النوم يثبّت ما تعلّمته اليوم.</div>'
+    + '<a class="btn gold wide" href="#/more" style="display:block;text-align:center;text-decoration:none">📚 أريد أن أدرس أكثر</a>'
+    + '<div class="tiny mut" style="margin-top:6px">الإضافات لا تغيّر برنامج رحلتك ولا ترتيبه، ولا تصير ديناً.</div></div>'; };
 /* v1.3: gefuehrter Ablauf – nach einer erledigten Aufgabe direkt zur naechsten */
 C.nextHref = (ctxDebt) => { const p = C.today(); const L = ctxDebt ? p.debts : p.now.concat(p.ahead); const t = L[0]; return t ? t : null; };
 /* v1.3: Ruhetag (1x pro Woche, frei waehlbar) */

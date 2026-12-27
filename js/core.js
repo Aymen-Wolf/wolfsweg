@@ -77,6 +77,13 @@ W.applyTheme = () => { const t = S.settings.theme; const h = new Date().getHours
   document.documentElement.style.setProperty('--fs', S.settings.fs || 1);
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = day ? '#F5F3EE' : '#121D2E'; };
 setInterval(() => S && W.applyTheme(), 60000);
+/* v1.4: Tag/Nacht mit einem Tippen (wie in Riyad al-Fath) */
+W.toggleTheme = () => { const now = document.documentElement.dataset.theme; S.settings.theme = now === 'night' ? 'day' : 'night'; W.save(); W.applyTheme(); };
+/* v1.4: kleine Feier */
+W.confetti = () => { const red = document.documentElement.hasAttribute('data-reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches; if (red) return;
+  const box = document.createElement('div'); box.className = 'confetti'; const E = ['🎉', '⭐', '🐺', '🏆', '✨', '🇩🇪'];
+  for (let i = 0; i < 28; i++) { const sp = document.createElement('span'); sp.textContent = E[i % E.length]; sp.style.left = Math.random() * 100 + '%'; sp.style.animationDelay = Math.random() * 0.8 + 's'; sp.style.fontSize = (16 + Math.random() * 16) + 'px'; box.appendChild(sp); }
+  document.body.appendChild(box); setTimeout(() => box.remove(), 3600); };
 
 /* ---------- Stimme: zuerst natürliche Audiodateien, sonst Gerätestimme ---------- */
 let voices = [];

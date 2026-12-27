@@ -43,27 +43,27 @@ W.screen('home', (el) => {
   const left = plan.now.reduce((a, t) => a + t.min, 0);
   const B = [15, 30, 45, 60, 90, 120, 180];
   let html = '<div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="row"><span style="width:42px;height:42px;display:inline-block">' + W.ICONS.wolf + '</span><div style="display:flex;flex-direction:column;align-items:flex-start"><div class="tiny mut de" style="display:block">Wolfsweg</div><div class="big de" style="display:block">' + greet + ', ' + esc(s.name || '') + '!</div></div></div>'
-    + '<div class="card2 row" style="padding:8px 12px;gap:6px;border-radius:999px">' + W.ICONS.fire + '<b>' + C.streak() + '</b><span class="small">يوماً</span></div></div>';
+    + '<div class="row" style="gap:6px"><button class="thbtn" id="thb" aria-label="نهار / ليل">◐</button><div class="card2 row" style="padding:8px 12px;gap:6px;border-radius:999px">' + W.ICONS.fire + '<b>' + C.streak() + '</b><span class="small">يوماً</span></div></div></div>';
   if (C.reportDue()) html += '<button class="btn gold wide" id="rep" style="margin-bottom:12px;text-align:right">📤 مرّت ' + C.daysSinceReport() + ' أيام منذ آخر تقرير! حمّل تقريرك لتعرف حالتك</button>';
   html += '<div class="card row" style="gap:16px;margin-bottom:14px;background:#1B2A41;color:#F4F1EA">' + W.ring(pct, 92) + '<div style="flex:1"><div class="small" style="color:#B9C2D0">اليوم ' + d + ' · المرحلة ' + st.id + ' · ' + esc(lv.n) + '</div>'
     + '<div class="big" style="margin:2px 0">' + esc(D.topicAr || '') + '</div><div class="small de" style="color:#B9C2D0">' + esc(D.topicDe || '') + '</div>'
     + '<div class="small" style="color:#B9C2D0;margin-top:4px">' + doneN + ' من ' + all.length + ' مهام · ' + s.points + ' نقطة</div></div></div>';
   const rest = C.restToday(), restW = (s.rest || {}).wk === C.weekKey() && !rest ? s.rest.day : null;
   html += C.coachHtml(plan);
-  html += '<div class="row" style="justify-content:space-between;gap:6px"><div class="h2" style="margin:6px 0">مهام اليوم <span class="tiny mut" style="font-weight:400">~' + plan.used + ' من ' + plan.budget + ' د</span></div><div class="row" style="gap:6px"><button class="restbtn' + (restW ? ' used' : '') + '" id="rest" title="' + (restW ? 'استُعملت عطلة هذا الأسبوع يوم ' + restW : 'عطلة هذا الأسبوع متاحة') + '">🌙</button><select id="bud" style="width:auto;padding:8px 10px" aria-label="وقتي اليوم">'
-    + B.map(m => '<option value="' + m + '"' + (m === s.settings.budget ? ' selected' : '') + '>وقتي: ' + (m < 60 ? m + ' دقيقة' : (m / 60) + (m === 60 ? ' ساعة' : m === 120 ? ' ساعتان' : ' ساعات')) + '</option>').join('') + '</select></div></div>';
+  html += '<div class="row" style="justify-content:space-between;gap:6px"><div class="h2" style="margin:6px 0">مهام اليوم <span class="tiny mut" style="font-weight:400">~' + plan.used + ' من ' + plan.budget + ' د</span></div><div class="row" style="gap:6px"><button class="restbtn' + (restW ? ' used' : '') + '" id="rest" title="' + (restW ? 'استُعملت عطلة هذا الأسبوع يوم ' + restW : 'عطلة هذا الأسبوع متاحة') + '">🌙</button></div></div>';
   if (rest) { html += '<div class="card" style="text-align:center"><div class="big">🌙 اليوم عطلة</div><div class="small mut" style="margin:6px 0 10px">لا مهام ولا دين اليوم، وسلسلة أيامك لا تنقطع. إن أردت: راجع أو أنهِ ديونك.</div><button class="btn" id="unrest">ألغِ العطلة</button></div>'; }
   { const dd = [...new Set(plan.debts.map(t => t.day))]; const nd = dd.length; const dTxt = nd === 1 ? 'يوم واحد' : nd === 2 ? 'يومان' : nd + ' أيام';
     if (nd) html += '<a class="debtcard" href="#/debts"><span class="dnum">' + nd + '</span><div style="flex:1;min-width:0"><div class="dt">ديوني: ' + dTxt + '</div><div class="tiny mut">' + plan.debts.length + ' مهام · ~' + plan.debts.reduce((a, t) => a + t.min, 0) + ' دقيقة</div></div><span class="chev">‹</span></a>';
     else if (!rest) html += '<div class="debtcard ok"><span class="dnum">✓</span><div style="flex:1;min-width:0"><div class="dt">لا ديون</div><div class="tiny mut">كل الأيام السابقة مكتملة</div></div></div>'; }
   html += '<div class="col"' + (rest ? ' hidden' : '') + '>';
-  plan.done.forEach(t => { html += '<a class="task done" href="' + t.href + '" style="text-decoration:none;color:inherit"><div class="chk">' + W.ICONS.check + '</div><div style="flex:1"><div style="font-weight:600;text-decoration:line-through">' + esc(t.label) + '</div></div><span class="tiny">✓</span></a>'; });
+  const fin = C.dayFinished();
+  if (fin) html += '<details class="tiny mut" style="margin:4px 0 8px"><summary>✓ ' + plan.done.length + ' مهام منجزة اليوم</summary></details>';
+  if (!fin) plan.done.forEach(t => { html += '<a class="task done" href="' + t.href + '" style="text-decoration:none;color:inherit"><div class="chk">' + W.ICONS.check + '</div><div style="flex:1"><div style="font-weight:600;text-decoration:line-through">' + esc(t.label) + '</div></div><span class="tiny">✓</span></a>'; });
   plan.now.concat(plan.ahead).forEach((t, i) => { const cls = i === 0 ? 'next' : '';
     html += '<a class="task ' + cls + '" href="' + t.href + '" style="text-decoration:none;color:inherit"><div class="chk"></div><div style="flex:1"><div style="font-weight:700">' + (t.ahead ? 'متقدّم · اليوم ' + t.day + ': ' : '') + esc(t.label) + '</div>'
       + '<div class="tiny mut">' + t.min + ' دقيقة' + (t.sub ? ' · ' + esc(t.sub) : '') + (t.kind === 'extra' ? ' · إضافي' : '') + (i === 0 ? ' · التالي الآن' : '') + '</div></div>' + (i === 0 ? '<span style="width:20px">' + W.ICONS.back.replace('M9 5l7 7-7 7', 'M15 5l-7 7 7 7') + '</span>' : '') + '</a>'; });
-  if (!plan.now.length && !plan.ahead.length) html += '<div class="card" style="text-align:center"><div class="big">🏆 أنهيت مهام اليوم!</div><div class="mut small" style="margin:6px 0 12px">أحسنت يا ذئب. غداً موضوع جديد.</div>'
-    + (d < C.MAXDAY() ? '<button class="btn gold" id="nx">ابدأ اليوم ' + (d + 1) + ' الآن (اختياري)</button>' : '') + '</div>';
-  if (plan.later.length) html += '<div class="tiny mut" style="margin-top:4px">لم تدخل في وقتك اليوم: ' + plan.later.map(t => esc(t.label)).join('، ') + ' · تنتقل إلى الغد</div>';
+  if (!plan.now.length && !plan.ahead.length && !rest) html += C.dayFinished() ? C.rewardHtml() : '<div class="card" style="text-align:center"><div class="big">✓ مهام اليوم انتهت</div><div class="small mut" style="margin:6px 0">بقيت ديون من أيام سابقة: أنهِها من البطاقة الحمراء.</div><a class="btn" href="#/more" style="display:inline-block;text-decoration:none">📚 أريد أن أدرس أكثر</a></div>';
+  if (plan.later.length) html += '<div class="tiny mut" style="margin-top:4px">لم تدخل في وقتك اليوم: ' + plan.later.map(t => esc(t.label)).join('، ') + ' · إضافية، لا تصير ديناً</div>';
   html += '</div>';
   const rv = (s.logs[W.todayKey()] || {}).review || 0; const learned = Object.keys(s.srs).filter(k => k[0] === 'w' && k.endsWith(':r')).length;
   html += '<div class="grid2" style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px">'
@@ -72,7 +72,8 @@ W.screen('home', (el) => {
   if (d <= 3) html += '<a class="card2" href="#/help" style="display:block;text-decoration:none;color:inherit;margin-top:10px">❓ <b>أول مرة؟</b> اقرأ دليل الاستعمال (دقيقتان) <span class="tiny mut">←</span></a>';
   if (D.think) html += '<div class="card2" style="margin-top:10px"><div class="row" style="justify-content:space-between"><div class="tiny mut">💭 فكّر بالألماني</div><div class="row" style="gap:6px"><button class="icon-btn" id="thS" style="width:34px;height:34px">' + W.ICONS.spk + '</button>' + (W.canListen() ? '<button class="icon-btn" id="thM" style="width:34px;height:34px">' + W.ICONS.mic + '</button>' : '') + '</div></div><div class="de-b" style="font-weight:600;margin-top:4px">' + esc(D.think.de || D.think) + '</div>' + (D.think.ar ? '<div class="tiny mut">' + esc(D.think.ar) + '</div>' : '') + '<div id="thR" class="small"></div><details class="tiny" style="margin-top:4px"><summary>مثال لجواب</summary><div class="de">' + esc(C.thinkExample(D.think.de || D.think)) + '</div></details></div>';
   el.innerHTML = html;
-  W.$('#bud', el).onchange = e => { s.settings.budget = +e.target.value; W.saveNow(); W.route(); };
+  W.$('#thb', el).onclick = () => W.toggleTheme();
+  if (C.dayFinished() && s.celebrated !== W.todayKey()) { s.celebrated = W.todayKey(); W.save(); W.confetti && W.confetti(); }
   W.$('#rest', el).onclick = () => { if (C.restToday()) return; if ((s.rest || {}).wk === C.weekKey()) { W.toast('استعملت عطلة هذا الأسبوع يوم ' + s.rest.day); return; } if (confirm('هل تريد أن يكون اليوم عطلة؟ (مرة واحدة في الأسبوع)')) { C.setRest(true); W.route(); } };
   const ur = W.$('#unrest', el); if (ur) ur.onclick = () => { C.setRest(false); W.route(); };
   const thS = W.$('#thS', el); if (thS) thS.onclick = () => W.say(D.think.de || D.think, 'de');
@@ -82,6 +83,11 @@ W.screen('home', (el) => {
   const rp = W.$('#rep', el); if (rp) rp.onclick = () => C.reportDialog();
 });
 
+W.screen('more', (el) => { const L = C.bonus();
+  el.innerHTML = '<div class="row" style="gap:8px;margin-bottom:10px"><a class="icon-btn" href="#/home" aria-label="رجوع">' + W.ICONS.back + '</a><div class="big">📚 أريد أن أدرس أكثر</div></div>'
+    + '<div class="card2 small" style="margin-bottom:12px">هذه إضافات بعد برنامج الـ90 دقيقة. <b>لا تغيّر رحلتك ولا ترتيبها</b>، ولا تتقدّم بها أيام، ولا تصير ديناً إذا تركتها.</div>'
+    + '<div class="col">' + L.map(t => '<a class="task" href="' + t.href + '" style="text-decoration:none;color:inherit"><div class="chk" style="border:0;font-size:20px">' + t.ico + '</div><div style="flex:1"><div style="font-weight:700">' + esc(t.label) + '</div><div class="tiny mut">' + esc(t.sub) + ' · إضافي</div></div></a>').join('') + '</div>';
+});
 W.screen('debts', (el) => { const p = C.today();
   let html = W.back('ديوني', 'home') + '<div class="tiny mut" style="margin-bottom:10px">ابدأ بالأولى، والتطبيق ينقلك إلى التالية.</div><div class="col">';
   if (!p.debts.length) html += '<div class="card" style="text-align:center"><div class="big">✅ لا ديون</div></div>';
@@ -204,7 +210,7 @@ W.screen('settings', (el) => {
       + '<div class="tiny mut">' + (nAud ? '✅ الأصوات الطبيعية: ' + nAud + ' ملف' : 'الأصوات الطبيعية غير مثبتة: يُستعمل صوت الجهاز') + '</div>')
     + sec('⬇️ الأصوات بدون إنترنت', '<div class="small" id="ast">…</div><div style="height:8px;background:var(--card2);border-radius:99px;overflow:hidden"><div id="abar" style="height:100%;width:0;background:var(--gold);transition:width .3s"></div></div>'
       + '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" id="adc" style="flex:1">📚 القصص والجمل</button><button class="btn gold" id="ada" style="flex:1">⬇️ كل الأصوات</button></div><button class="btn ghost" id="ads" hidden>⏸ إيقاف</button><div class="tiny mut">مرة واحدة وأنت على Wi-Fi. يمكنك الإيقاف والإكمال لاحقاً.</div>')
-    + sec('📅 خطتي اليومية', '<label class="small">وقتي المعتاد كل يوم' + sel('bd', [[15, '15 دقيقة'], [30, '30 دقيقة'], [45, '45 دقيقة'], [60, 'ساعة'], [90, 'ساعة ونصف'], [120, 'ساعتان'], [180, '3 ساعات']], st.budget) + '</label>'
+    + sec('📅 خطتي اليومية', '<div class="small">برنامجك اليومي ثابت: <b>ساعة ونصف (90 دقيقة)</b>. بعدها إن أردت: «أريد أن أدرس أكثر».</div>'
       + '<label class="small">بطاقات جديدة في اليوم' + sel('nc', [[10, '10'], [20, '20'], [30, '30'], [40, '40'], [60, '60'], [80, '80']], st.newCards) + '</label>'
       + '<label class="small">هدف المراجعة الحرة' + sel('gw', [[100, '100 كلمة'], [200, '200 كلمة'], [300, '300 كلمة'], [400, '400 كلمة'], [500, '500 كلمة']], st.goalWords) + '</label>'
       + '<div class="small">طريقة التكرار (الكلمات والجمل والقصص)</div>' + pills('mode', W.MODES.map(x => [x[0], x[1]])) + '<div class="tiny mut">' + esc(W.modeHelp[st.mode || 'fast']) + '</div>'
@@ -220,7 +226,6 @@ W.screen('settings', (el) => {
   W.$('#rt', el).oninput = e => { st.rate = +e.target.value; W.$('#rv', el).textContent = st.rate; W.save(); };
   W.$('#ra', el).oninput = e => { st.rateAr = +e.target.value; W.$('#rav', el).textContent = st.rateAr; W.save(); };
   W.$('#vd', el).onchange = e => { st.voiceDe = e.target.value; W.save(); }; W.$('#vd2', el).onchange = e => { st.voiceDe2 = e.target.value; W.save(); }; W.$('#va', el).onchange = e => { st.voiceAr = e.target.value; W.save(); };
-  W.$('#bd', el).onchange = e => { st.budget = +e.target.value; W.save(); };
   W.$('#nc', el).onchange = e => { st.newCards = +e.target.value; W.save(); };
   W.$('#gw', el).onchange = e => { st.goalWords = +e.target.value; W.save(); };
   W.$('#re', el).onchange = e => { st.reportEvery = +e.target.value || 7; W.save(); };
